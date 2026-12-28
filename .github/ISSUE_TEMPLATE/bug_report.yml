@@ -1,5 +1,5 @@
 name: Bug report
-description: Report incorrect detection, merge behavior, or generated README output.
+description: Something does not work, or the generated README is wrong.
 title: "[Bug]: "
 labels:
   - bug
@@ -7,28 +7,18 @@ body:
   - type: textarea
     id: summary
     attributes:
-      label: Summary
-      description: What is wrong and what did you expect instead?
-    validations:
-      required: true
-  - type: input
-    id: repo_type
-    attributes:
-      label: Repository type
-      description: "Example: Next.js app, npm library, monorepo"
-    validations:
-      required: true
-  - type: textarea
-    id: signals
-    attributes:
-      label: Repository signals
-      description: List the files or metadata that should have informed generation.
+      label: What happened, and what did you expect?
     validations:
       required: true
   - type: textarea
     id: reproduction
     attributes:
-      label: Reproduction
-      description: Include commands, config, and current output.
+      label: How can we see it ourselves?
+      description: The command you ran, and a link to the repository if it is public.
     validations:
       required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `readmefy doctor --json`
+      description: This helps when the repository is private.

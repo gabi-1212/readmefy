@@ -12,14 +12,12 @@ export const libraryTemplate: TemplateDefinition = {
   sectionOrder: [
     "badges",
     "overview",
+    "why",
     "features",
-    "tech-stack",
     "installation",
     "usage",
-    "scripts",
-    "structure",
     "development",
-    "ci-cd",
+    "scripts",
     "contributing",
     "security",
     "license"

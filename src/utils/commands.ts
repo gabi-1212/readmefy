@@ -15,42 +15,6 @@ export function projectInstallCommand(packageManager: PackageManager): string {
   }
 }
 
-export function dependencyInstallCommand(
-  packageManager: PackageManager,
-  packageName: string
-): string {
-  switch (packageManager) {
-    case "pnpm":
-      return `pnpm add ${packageName}`;
-    case "yarn":
-      return `yarn add ${packageName}`;
-    case "bun":
-      return `bun add ${packageName}`;
-    case "npm":
-    case "unknown":
-    default:
-      return `npm install ${packageName}`;
-  }
-}
-
-export function globalInstallCommand(
-  packageManager: PackageManager,
-  packageName: string
-): string {
-  switch (packageManager) {
-    case "pnpm":
-      return `pnpm add -g ${packageName}`;
-    case "yarn":
-      return `yarn global add ${packageName}`;
-    case "bun":
-      return `bun add -g ${packageName}`;
-    case "npm":
-    case "unknown":
-    default:
-      return `npm install -g ${packageName}`;
-  }
-}
-
 export function runScriptCommand(
   packageManager: PackageManager,
   scriptName: string
@@ -65,6 +29,8 @@ export function runScriptCommand(
     case "npm":
     case "unknown":
     default:
-      return `npm run ${scriptName}`;
+      return scriptName === "test" || scriptName === "start"
+        ? `npm ${scriptName}`
+        : `npm run ${scriptName}`;
   }
 }

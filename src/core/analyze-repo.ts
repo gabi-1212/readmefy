@@ -3,6 +3,7 @@ import fg from "fast-glob";
 import { parse as parseToml } from "smol-toml";
 import { templateDefinitions } from "../config/defaults.js";
 import type {
+  PackageManifest,
   ReadmefyConfig,
   RepoAnalysis,
   RepositoryCoordinates
@@ -10,16 +11,21 @@ import type {
 import { loadConfig } from "../config/load-config.js";
 import { collectCI } from "./collect-ci.js";
 import { collectCLI } from "./collect-cli.js";
-import { collectEnv } from "./collect-env.js";
+import { collectEnv, ENV_FILES } from "./collect-env.js";
 import { collectLicense } from "./collect-license.js";
+import { collectPackages } from "./collect-packages.js";
 import { collectPublicApi } from "./collect-public-api.js";
-import { collectScripts } from "./collect-scripts.js";
+import { collectRuntime } from "./collect-runtime.js";
+import {
+  collectMakefile,
+  collectScriptNames,
+  collectScripts
+} from "./collect-scripts.js";
 import { collectStructure } from "./collect-structure.js";
 import { detectFrameworks } from "./detect-frameworks.js";
 import { detectPackageManager } from "./detect-package-manager.js";
 import { detectProjectType } from "./detect-project-type.js";
-import { readJsonFile, readTextIfExists } from "../utils/file.js";
-import { humanizePackageName } from "../utils/strings.js";
+import { pathExists, readJsonFile, readTextIfExists } from "../utils/file.js";
 
 const ANALYSIS_PATTERNS = [
   "package.json",
@@ -30,8 +36,8 @@ const ANALYSIS_PATTERNS = [
   "astro.config.*",
   "nuxt.config.*",
   "Dockerfile",
-  "docker-compose.yml",
-  ".env.example",
+  "{docker-,}compose.{yml,yaml}",
+  ".env.{example,sample,template,dist}",
   "pnpm-lock.yaml",
   "package-lock.json",
   "yarn.lock",
@@ -48,7 +54,8 @@ const ANALYSIS_PATTERNS = [
   ".github/workflows/*.{yml,yaml}",
   "CONTRIBUTING.md",
   "SECURITY.md",
-  "LICENSE*"
+  "LICENSE*",
+  "[Rr][Ee][Aa][Dd][Mm][Ee].md"
 ] as const;
 
 const IGNORES = [
@@ -91,25 +98,22 @@ export async function analyzeRepo(
   const workflowFiles = detectedFiles.filter((file) =>
     file.startsWith(".github/workflows/")
   );
-  const workspacePackageCount = await countWorkspacePackages(cwd);
-  const packageManifest = await readJsonFile<
-    Record<string, unknown> & { workspaces?: unknown }
-  >(path.join(cwd, "package.json"));
-  const normalizedPackageManifest = (packageManifest ??
-    null) as RepoAnalysis["packageManifest"];
+  const packageManifest = await readJsonFile<PackageManifest>(
+    path.join(cwd, "package.json")
+  );
   const packageManager = detectPackageManager({
-    packageManifest: normalizedPackageManifest,
+    packageManifest,
     detectedFiles
   });
   const frameworks = detectFrameworks({
-    packageManifest: normalizedPackageManifest,
+    packageManifest,
     detectedFiles
   });
-  const cli = collectCLI(cwd, normalizedPackageManifest);
+  const cli = collectCLI(cwd, packageManifest);
+  const packages = await collectPackages(cwd, packageManifest);
   const project = detectProjectType({
-    packageManifest: normalizedPackageManifest,
+    packageManifest,
     detectedFiles,
-    workspacePackageCount,
     hasCli: cli.binName !== null
   });
 
@@ -118,39 +122,55 @@ export async function analyzeRepo(
     config.sectionOrder = templateDefinitions[project.template].sectionOrder;
   }
 
-  const [scripts, env, structure, ci, license, publicApi] = await Promise.all([
-    collectScripts(cwd, normalizedPackageManifest),
+  const manifest = await collectManifest(cwd, packageManifest, detectedFiles);
+  const metadata = {
+    ...manifest.metadata,
+    repositoryUrl: manifest.metadata.repositoryUrl || (await readOriginUrl(cwd))
+  };
+  const [
+    scripts,
+    scriptNames,
+    makefile,
+    env,
+    structure,
+    ci,
+    license,
+    publicApi
+  ] = await Promise.all([
+    collectScripts(cwd, packageManifest),
+    collectScriptNames(cwd),
+    collectMakefile(cwd),
     collectEnv(cwd),
     collectStructure(cwd, config),
     collectCI(cwd, workflowFiles),
-    collectLicense(cwd, normalizedPackageManifest),
-    collectPublicApi(cwd, normalizedPackageManifest)
+    collectLicense(cwd, manifest.license),
+    collectPublicApi(cwd, packageManifest)
   ]);
-
-  const metadata = await collectMetadata(
-    cwd,
-    normalizedPackageManifest,
-    detectedFiles
-  );
   const repository = parseRepositoryCoordinates(metadata.repositoryUrl);
   const warnings = collectWarnings({
     metadata,
     detectedFiles,
     envCount: env.length,
-    license: license.spdx,
-    workflows: ci.workflows.length
+    license: license.source
   });
 
   return {
     cwd,
     detectedFiles,
     metadata,
-    packageManifest: normalizedPackageManifest,
+    packageManifest,
     repository,
     project,
     frameworks,
     packageManager,
     scripts,
+    scriptNames,
+    makeTargets: makefile?.complete
+      ? makefile.targets.map((target) => target.name)
+      : null,
+    packages,
+    runtimes: collectRuntime(packageManifest, manifest.requiresPython),
+    executables: manifest.executables,
     env,
     structure,
     ci,
@@ -160,137 +180,164 @@ export async function analyzeRepo(
     warnings,
     flags: {
       hasDocker: detectedFiles.includes("Dockerfile"),
-      hasCompose: detectedFiles.includes("docker-compose.yml"),
-      hasEnvExample: detectedFiles.includes(".env.example"),
-      hasMakefile: detectedFiles.includes("Makefile")
+      hasCompose: detectedFiles.some((file) => /compose\.ya?ml$/.test(file)),
+      hasEnvExample: detectedFiles.some((file) => ENV_FILES.includes(file)),
+      hasMakefile: makefile !== null
     },
     config
   };
 }
 
-async function countWorkspacePackages(cwd: string): Promise<number> {
-  const packages = await fg(["**/package.json"], {
-    cwd,
-    onlyFiles: true,
-    ignore: IGNORES,
-    deep: 4
-  });
-  return packages.length;
+interface ManifestInfo {
+  metadata: RepoAnalysis["metadata"];
+  license: string;
+  requiresPython: string;
+  executables: string[];
 }
 
-async function collectMetadata(
+async function collectManifest(
   cwd: string,
-  packageManifest: RepoAnalysis["packageManifest"],
+  packageManifest: PackageManifest | null,
   detectedFiles: string[]
-): Promise<RepoAnalysis["metadata"]> {
-  const fromPackageJson = {
-    title: packageManifest?.name
-      ? humanizePackageName(packageManifest.name)
-      : "",
-    description: packageManifest?.description ?? "",
-    version: packageManifest?.version ?? "",
-    private: packageManifest?.private ?? false,
-    homepage: packageManifest?.homepage ?? "",
-    repositoryUrl: extractRepositoryUrl(packageManifest?.repository),
-    bugsUrl: extractBugsUrl(packageManifest?.bugs)
-  };
-
-  if (packageManifest !== null) {
-    return normalizeMetadata(fromPackageJson);
-  }
-
-  if (detectedFiles.includes("pyproject.toml")) {
-    const content = await readTextIfExists(path.join(cwd, "pyproject.toml"));
-    const parsed = content
-      ? (parseToml(content) as Record<string, unknown>)
-      : {};
-    const projectTable =
-      (parsed.project as Record<string, unknown> | undefined) ?? {};
-    const poetryTable =
-      ((parsed.tool as Record<string, unknown> | undefined)?.poetry as
-        | Record<string, unknown>
-        | undefined) ?? {};
-
-    return normalizeMetadata({
-      title:
-        stringValue(projectTable.name) ??
-        stringValue(poetryTable.name) ??
-        "Python Package",
-      description:
-        stringValue(projectTable.description) ??
-        stringValue(poetryTable.description) ??
-        "",
-      version:
-        stringValue(projectTable.version) ??
-        stringValue(poetryTable.version) ??
-        "",
-      private: false,
-      homepage: "",
-      repositoryUrl: "",
-      bugsUrl: ""
-    });
-  }
-
-  if (detectedFiles.includes("Cargo.toml")) {
-    const content = await readTextIfExists(path.join(cwd, "Cargo.toml"));
-    const parsed = content
-      ? (parseToml(content) as Record<string, unknown>)
-      : {};
-    const packageTable =
-      (parsed.package as Record<string, unknown> | undefined) ?? {};
-
-    return normalizeMetadata({
-      title: stringValue(packageTable.name) ?? "Rust Crate",
-      description: stringValue(packageTable.description) ?? "",
-      version: stringValue(packageTable.version) ?? "",
-      private: false,
-      homepage: stringValue(packageTable.homepage) ?? "",
-      repositoryUrl: stringValue(packageTable.repository) ?? "",
-      bugsUrl: ""
-    });
-  }
-
-  if (detectedFiles.includes("go.mod")) {
-    const content = await readTextIfExists(path.join(cwd, "go.mod"));
-    const moduleLine =
-      content?.split("\n").find((line) => line.startsWith("module ")) ?? "";
-    const moduleName = moduleLine.replace(/^module\s+/, "").trim();
-
-    return normalizeMetadata({
-      title:
-        moduleName.length > 0 ? humanizePackageName(moduleName) : "Go Module",
+): Promise<ManifestInfo> {
+  const base: ManifestInfo = {
+    metadata: {
+      title: path.basename(cwd),
+      name: "",
       description: "",
       version: "",
       private: false,
       homepage: "",
       repositoryUrl: "",
       bugsUrl: ""
-    });
+    },
+    license: "",
+    requiresPython: "",
+    executables: []
+  };
+
+  if (packageManifest !== null) {
+    const name = packageManifest.name ?? "";
+    return {
+      ...base,
+      metadata: {
+        title: name.split("/").at(-1) || base.metadata.title,
+        name,
+        description: packageManifest.description ?? "",
+        version: packageManifest.version ?? "",
+        private: packageManifest.private ?? false,
+        homepage: packageManifest.homepage ?? "",
+        repositoryUrl: extractRepositoryUrl(packageManifest.repository),
+        bugsUrl: extractBugsUrl(packageManifest.bugs)
+      },
+      license: stringValue(packageManifest.license) ?? ""
+    };
   }
 
-  return normalizeMetadata({
-    title: humanizePackageName(path.basename(cwd)),
-    description: "",
-    version: "",
-    private: false,
-    homepage: "",
-    repositoryUrl: "",
-    bugsUrl: ""
-  });
+  if (detectedFiles.includes("pyproject.toml")) {
+    const parsed = await readToml(path.join(cwd, "pyproject.toml"));
+    const project = tableValue(parsed.project);
+    const poetry = tableValue(tableValue(parsed.tool).poetry);
+    const urls = Object.entries(tableValue(project.urls));
+    const name = stringValue(project.name) ?? stringValue(poetry.name) ?? "";
+
+    return {
+      metadata: {
+        ...base.metadata,
+        title: name || base.metadata.title,
+        name,
+        description:
+          stringValue(project.description) ??
+          stringValue(poetry.description) ??
+          "",
+        version:
+          stringValue(project.version) ?? stringValue(poetry.version) ?? "",
+        repositoryUrl:
+          stringValue(poetry.repository) ??
+          urls
+            .filter(([key]) => /^(source|repository|github|code)/i.test(key))
+            .map(([, value]) => stringValue(value))[0] ??
+          ""
+      },
+      license:
+        stringValue(project.license) ?? stringValue(poetry.license) ?? "",
+      requiresPython:
+        stringValue(project["requires-python"]) ??
+        stringValue(tableValue(poetry.dependencies).python) ??
+        "",
+      executables: Object.keys({
+        ...tableValue(project.scripts),
+        ...tableValue(poetry.scripts)
+      })
+    };
+  }
+
+  if (detectedFiles.includes("Cargo.toml")) {
+    const parsed = await readToml(path.join(cwd, "Cargo.toml"));
+    const crate = tableValue(parsed.package);
+    const name = stringValue(crate.name) ?? "";
+    const binaries = Array.isArray(parsed.bin)
+      ? parsed.bin.map((bin) => stringValue(tableValue(bin).name))
+      : [];
+
+    return {
+      ...base,
+      metadata: {
+        ...base.metadata,
+        title: name || base.metadata.title,
+        name,
+        description: stringValue(crate.description) ?? "",
+        version: stringValue(crate.version) ?? "",
+        homepage: stringValue(crate.homepage) ?? "",
+        repositoryUrl: stringValue(crate.repository) ?? ""
+      },
+      license: stringValue(crate.license) ?? "",
+      executables: [
+        ...binaries.filter((binary) => binary !== null),
+        ...(binaries.length === 0 &&
+        name &&
+        (await pathExists(path.join(cwd, "src/main.rs")))
+          ? [name]
+          : [])
+      ]
+    };
+  }
+
+  if (detectedFiles.includes("go.mod")) {
+    const content = (await readTextIfExists(path.join(cwd, "go.mod"))) ?? "";
+    const name = /^module\s+(\S+)/m.exec(content)?.[1] ?? "";
+    const title = name
+      .replace(/\/v\d+$/, "")
+      .split("/")
+      .at(-1);
+
+    return {
+      ...base,
+      metadata: {
+        ...base.metadata,
+        title: title || base.metadata.title,
+        name,
+        repositoryUrl: name.startsWith("github.com/") ? `https://${name}` : ""
+      },
+      executables:
+        title && (await pathExists(path.join(cwd, "main.go"))) ? [title] : []
+    };
+  }
+
+  return base;
 }
 
-function normalizeMetadata(
-  metadata: RepoAnalysis["metadata"]
-): RepoAnalysis["metadata"] {
-  return {
-    title: metadata.title.length > 0 ? metadata.title : "Project",
-    description: metadata.description,
-    version: metadata.version,
-    private: metadata.private,
-    homepage: metadata.homepage,
-    repositoryUrl: metadata.repositoryUrl,
-    bugsUrl: metadata.bugsUrl
-  };
+async function readToml(file: string): Promise<Record<string, unknown>> {
+  return parseToml((await readTextIfExists(file)) ?? "");
+}
+
+async function readOriginUrl(cwd: string): Promise<string> {
+  const gitConfig = await readTextIfExists(path.join(cwd, ".git/config"));
+  const url =
+    /\[remote "origin"\][^[]*?\burl\s*=\s*(\S+)/.exec(gitConfig ?? "")?.[1] ??
+    "";
+
+  return url.replace(/\/\/[^@/]+@/, "//");
 }
 
 function extractRepositoryUrl(repository: unknown): string {
@@ -326,11 +373,8 @@ function extractBugsUrl(bugs: unknown): string {
 function parseRepositoryCoordinates(
   repositoryUrl: string
 ): RepositoryCoordinates | null {
-  if (!repositoryUrl.includes("github.com")) {
-    return null;
-  }
-
   const sanitized = repositoryUrl
+    .replace(/^(?:github:)?([\w.-]+\/[\w.-]+)$/, "https://github.com/$1")
     .replace(/^git\+/, "")
     .replace(/^git@github.com:/, "https://github.com/")
     .replace(/\.git$/, "");
@@ -359,7 +403,6 @@ function collectWarnings(input: {
   detectedFiles: string[];
   envCount: number;
   license: string;
-  workflows: number;
 }): string[] {
   const warnings: string[] = [];
 
@@ -367,21 +410,19 @@ function collectWarnings(input: {
     warnings.push("No repository description was detected.");
   }
 
-  if (input.license === "UNLICENSED") {
+  if (input.license === "unknown") {
     warnings.push("No explicit license was detected.");
   }
 
-  if (input.workflows === 0) {
-    warnings.push("No GitHub Actions workflows were detected.");
-  }
+  const envFile = input.detectedFiles.find((file) => ENV_FILES.includes(file));
 
-  if (input.detectedFiles.includes(".env.example") && input.envCount === 0) {
+  if (envFile && input.envCount === 0) {
     warnings.push(
-      ".env.example exists but no environment variables were parsed."
+      `${envFile} exists but no environment variables were parsed.`
     );
   }
 
-  if (!input.detectedFiles.includes("README.md")) {
+  if (!input.detectedFiles.some((file) => /^readme\.md$/i.test(file))) {
     warnings.push("No README.md exists yet.");
   }
 
@@ -390,4 +431,10 @@ function collectWarnings(input: {
 
 function stringValue(value: unknown): string | null {
   return typeof value === "string" ? value : null;
+}
+
+function tableValue(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object"
+    ? (value as Record<string, unknown>)
+    : {};
 }

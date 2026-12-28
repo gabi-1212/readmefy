@@ -30,6 +30,7 @@ export const defaultConfig: ResolvedConfig = {
     "cli-usage": true,
     scripts: true,
     environment: true,
+    packages: true,
     structure: true,
     development: true,
     "ci-cd": true,
@@ -67,5 +68,17 @@ export const defaultConfig: ResolvedConfig = {
       ".turbo",
       ".git"
     ]
+  },
+  rules: {
+    anchor: true,
+    env: true,
+    import: true,
+    install: true,
+    license: true,
+    link: true,
+    runtime: true,
+    script: true,
+    stale: true,
+    workflow: true
   }
 };

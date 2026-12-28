@@ -11,7 +11,6 @@ describe("detectProjectType", () => {
         }
       },
       detectedFiles: ["package.json"],
-      workspacePackageCount: 1,
       hasCli: true
     });
 
@@ -27,7 +26,6 @@ describe("detectProjectType", () => {
         workspaces: ["apps/*", "packages/*"]
       },
       detectedFiles: ["package.json", "turbo.json"],
-      workspacePackageCount: 3,
       hasCli: false
     });
 

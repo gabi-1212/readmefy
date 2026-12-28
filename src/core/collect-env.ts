@@ -3,14 +3,27 @@ import type { EnvVariable } from "../types/index.js";
 import { normalizePath } from "../utils/paths.js";
 import { readTextIfExists } from "../utils/file.js";
 
-export async function collectEnv(cwd: string): Promise<EnvVariable[]> {
-  const envPath = path.join(cwd, ".env.example");
-  const content = await readTextIfExists(envPath);
+export const ENV_FILES = [
+  ".env.example",
+  ".env.sample",
+  ".env.template",
+  ".env.dist"
+];
 
-  if (content === null) {
-    return [];
+export async function collectEnv(cwd: string): Promise<EnvVariable[]> {
+  for (const file of ENV_FILES) {
+    const envPath = path.join(cwd, file);
+    const content = await readTextIfExists(envPath);
+
+    if (content !== null) {
+      return parseEnv(content, normalizePath(path.relative(cwd, envPath)));
+    }
   }
 
+  return [];
+}
+
+function parseEnv(content: string, source: string): EnvVariable[] {
   const variables: EnvVariable[] = [];
   let pendingDescription = "";
 
@@ -20,7 +33,9 @@ export async function collectEnv(cwd: string): Promise<EnvVariable[]> {
       continue;
     }
 
-    const match = /^([A-Z0-9_]+)\s*=\s*(.*)$/.exec(line.trim());
+    const match = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(
+      line.trim()
+    );
 
     if (!match) {
       pendingDescription = "";
@@ -34,7 +49,7 @@ export async function collectEnv(cwd: string): Promise<EnvVariable[]> {
       sample,
       required: sample.length === 0,
       description: pendingDescription,
-      source: normalizePath(path.relative(cwd, envPath))
+      source
     });
     pendingDescription = "";
   }

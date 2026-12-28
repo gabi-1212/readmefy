@@ -1,64 +1,57 @@
 import path from "node:path";
 import fg from "fast-glob";
-import type { LicenseInfo, PackageManifest } from "../types/index.js";
+import type { LicenseInfo } from "../types/index.js";
 import { readTextIfExists } from "../utils/file.js";
+
+const LICENSE_TEXTS: Array<[string, RegExp]> = [
+  ["AGPL-3.0", /^\s*gnu affero general public license/i],
+  ["LGPL-3.0", /^\s*gnu lesser general public license/i],
+  ["GPL-2.0", /^\s*gnu general public license\s+version 2/i],
+  ["GPL-3.0", /^\s*gnu general public license/i],
+  ["Apache-2.0", /^\s*apache license/i],
+  ["MPL-2.0", /^\s*mozilla public license/i],
+  ["Unlicense", /this is free and unencumbered software/i],
+  ["ISC", /isc license|permission to use, copy, modify, and\/or distribute/i],
+  [
+    "BSD-3-Clause",
+    /redistribution and use in source and binary forms[\s\S]*neither the name/i
+  ],
+  ["BSD-2-Clause", /redistribution and use in source and binary forms/i],
+  ["MIT", /mit license|permission is hereby granted, free of charge/i]
+];
 
 export async function collectLicense(
   cwd: string,
-  packageManifest: PackageManifest | null
+  declared: string
 ): Promise<LicenseInfo> {
-  if (
-    typeof packageManifest?.license === "string" &&
-    packageManifest.license.length > 0
-  ) {
-    return {
-      spdx: packageManifest.license,
-      source: "package.json"
-    };
-  }
-
-  const matches = await fg(["LICENSE*", "license*"], {
+  const matches = await fg(["LICEN[CS]E*", "licen[cs]e*", "COPYING*"], {
     cwd,
     onlyFiles: true,
     deep: 1
   });
-  const licenseFile = matches.sort((left, right) =>
-    left.localeCompare(right)
-  )[0];
+  const file = matches.sort((left, right) => left.localeCompare(right))[0];
 
-  if (!licenseFile) {
+  if (declared.length > 0) {
+    return {
+      spdx: declared,
+      source: "manifest",
+      ...(file ? { file } : {})
+    };
+  }
+
+  if (!file) {
     return {
       spdx: "UNLICENSED",
       source: "unknown"
     };
   }
 
-  const content = (await readTextIfExists(path.join(cwd, licenseFile))) ?? "";
-  const spdx = detectSpdx(content);
+  const content = (await readTextIfExists(path.join(cwd, file))) ?? "";
+  const spdx = LICENSE_TEXTS.find(([, pattern]) => pattern.test(content))?.[0];
 
   return {
-    spdx,
-    source: "license-file",
-    file: licenseFile
+    spdx: spdx ?? "UNLICENSED",
+    source: spdx ? "license-file" : "unknown",
+    file
   };
-}
-
-function detectSpdx(content: string): string {
-  if (/mit license/i.test(content)) {
-    return "MIT";
-  }
-
-  if (/apache license/i.test(content)) {
-    return "Apache-2.0";
-  }
-
-  if (/gnu general public license/i.test(content)) {
-    return "GPL-3.0-or-later";
-  }
-
-  if (/bsd 3-clause/i.test(content)) {
-    return "BSD-3-Clause";
-  }
-
-  return "UNLICENSED";
 }

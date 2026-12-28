@@ -35,13 +35,5 @@ export async function writeTextFile(
   content: string
 ): Promise<void> {
   await mkdir(path.dirname(targetPath), { recursive: true });
-  await writeFile(targetPath, ensureTrailingNewline(content), "utf8");
-}
-
-export function ensureTrailingNewline(value: string): string {
-  return value.endsWith("\n") ? value : `${value}\n`;
-}
-
-export function normalizeLineEndings(value: string): string {
-  return value.replace(/\r\n/g, "\n");
+  await writeFile(targetPath, content, "utf8");
 }

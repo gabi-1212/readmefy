@@ -68,7 +68,7 @@ export function detectFrameworks(input: DetectFrameworksInput): string[] {
 
   if (
     input.detectedFiles.includes("Dockerfile") ||
-    input.detectedFiles.includes("docker-compose.yml")
+    input.detectedFiles.some((file) => /compose\.ya?ml$/.test(file))
   ) {
     frameworks.push("Docker");
   }

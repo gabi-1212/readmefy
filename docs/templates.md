@@ -1,60 +1,12 @@
 # Templates
 
-Templates only control section ordering and defaults. Repository analysis still determines which sections have enough signal to render.
+A template sets the order of the sections in a new README. readmefy picks one for your project, and leaves out every section it has nothing to say about.
 
-## `library`
+- `library`: packages that other projects install
+- `cli`: command-line tools
+- `app`: websites and services
+- `monorepo`: repositories with several packages
 
-Best for packages, SDKs, utilities, and reusable modules.
+Templates do not change a README that already exists. To pick one yourself, use `--template` or the `template` [setting](./configuration.md).
 
-Typical sections:
-
-- overview
-- features
-- tech stack
-- installation
-- usage
-- scripts
-- structure
-
-## `app`
-
-Best for services, websites, and deployable applications.
-
-Typical sections:
-
-- overview
-- installation
-- quick start
-- usage
-- scripts
-- environment
-- structure
-- CI/CD notes
-
-## `cli`
-
-Best for repositories with a `bin` entry or command-oriented UX.
-
-Typical sections:
-
-- overview
-- installation
-- quick start
-- usage
-- CLI usage
-- scripts
-- structure
-
-## `monorepo`
-
-Best for workspaces using `pnpm-workspace.yaml`, `turbo.json`, `nx.json`, or multiple nested packages.
-
-Typical sections:
-
-- overview
-- features
-- installation
-- scripts
-- structure
-- development
-- CI/CD notes
+The [examples](../examples) folder has a small repository for most of them, with the README that readmefy writes.

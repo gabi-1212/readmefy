@@ -1,6 +1,8 @@
 import path from "node:path";
 import { analyzeRepo } from "../core/analyze-repo.js";
-import type { GenerateCommandOptions, ReadmefyConfig } from "../types/index.js";
+import { availableBlocks } from "../generators/generate-readme.js";
+import type { GenerateCommandOptions } from "../types/index.js";
+import { buildConfigOverrides } from "./options.js";
 
 export interface DoctorResult {
   cwd: string;
@@ -9,6 +11,7 @@ export interface DoctorResult {
   template: string;
   packageManager: string;
   frameworks: string[];
+  blocks: string[];
   warnings: string[];
   detectedFiles: string[];
 }
@@ -29,18 +32,8 @@ export async function runDoctorCommand(
     template: analysis.project.template,
     packageManager: analysis.packageManager,
     frameworks: analysis.frameworks,
+    blocks: availableBlocks(analysis),
     warnings: analysis.warnings,
     detectedFiles: analysis.detectedFiles
-  };
-}
-
-function buildConfigOverrides(
-  options: GenerateCommandOptions
-): Partial<ReadmefyConfig> & {
-  badgesEnabled?: boolean;
-} {
-  return {
-    ...(options.template === undefined ? {} : { template: options.template }),
-    ...(options.badges === undefined ? {} : { badgesEnabled: options.badges })
   };
 }

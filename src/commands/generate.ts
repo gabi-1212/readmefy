@@ -1,82 +1,65 @@
 import path from "node:path";
-import type {
-  CommandResult,
-  GenerateCommandOptions,
-  ReadmefyConfig
-} from "../types/index.js";
+import type { CommandResult, GenerateCommandOptions } from "../types/index.js";
 import { analyzeRepo } from "../core/analyze-repo.js";
-import { generateReadme } from "../generators/generate-readme.js";
-import { mergeReadme } from "../generators/merge-readme.js";
-import { createDiffSummary } from "../utils/diff.js";
-import { pathExists, readTextIfExists, writeTextFile } from "../utils/file.js";
+import {
+  generateReadme,
+  renderSection
+} from "../generators/generate-readme.js";
+import { updateReadme } from "../generators/update-readme.js";
+import { readTextIfExists, writeTextFile } from "../utils/file.js";
 import { resolveOutputPath } from "../utils/paths.js";
+import { buildConfigOverrides, findReadme } from "./options.js";
 
 export async function runGenerateCommand(
   options: GenerateCommandOptions
 ): Promise<CommandResult> {
   const cwd = path.resolve(options.cwd ?? process.cwd());
-  const configOverrides = buildConfigOverrides(options);
   const analysis = await analyzeRepo({
     cwd,
-    configOverrides
+    configOverrides: buildConfigOverrides(options)
   });
+  const { config } = analysis;
   const outputPath = resolveOutputPath(
     cwd,
-    options.output ?? analysis.config.output
+    await findReadme(cwd, config.output)
   );
-  const existingContent = await readTextIfExists(outputPath);
-  const generated = await generateReadme(analysis);
-  const nextContent =
-    options.preserve === false || existingContent === null
-      ? generated.content
-      : mergeReadme({
-          existing: existingContent,
-          generated: generated.content,
-          protectedSections: analysis.config.protectedSections
-        });
-  const diff =
-    existingContent === null
-      ? createDiffSummary("", nextContent)
-      : createDiffSummary(existingContent, nextContent);
-  const changed = diff !== null;
+  const existing = await readTextIfExists(outputPath);
+  const base = {
+    outputPath,
+    warnings: analysis.warnings,
+    projectType: analysis.project.primary,
+    template: config.template
+  };
 
-  if (!options.check) {
-    if (
-      (await pathExists(outputPath)) &&
-      !options.force &&
-      changed &&
-      existingContent !== null
-    ) {
-      await writeTextFile(outputPath, nextContent);
-    } else if (
-      !(await pathExists(outputPath)) ||
-      options.force ||
-      existingContent === null
-    ) {
-      await writeTextFile(outputPath, nextContent);
-    }
+  if (existing === null || options.force) {
+    const { content, sections } = await generateReadme(analysis);
+    await writeTextFile(outputPath, content);
+    return {
+      ...base,
+      status: "created",
+      changed: content !== existing,
+      content,
+      updatedSections: sections
+    };
+  }
+
+  const { content, blocks, updatedSections } = await updateReadme({
+    existing,
+    protectedSections: config.preserve ? config.protectedSections : [],
+    render: (id) => renderSection(id, analysis)
+  });
+  const changed = updatedSections.length > 0;
+
+  if (changed) {
+    await writeTextFile(outputPath, content);
   }
 
   return {
+    ...base,
+    status:
+      blocks.length === 0 ? "unmanaged" : changed ? "updated" : "unchanged",
     changed,
-    outputPath,
-    content: nextContent,
-    warnings: analysis.warnings,
-    projectType: analysis.project.primary,
-    template: generated.template,
-    ...(diff === null ? {} : { diff })
-  };
-}
-
-function buildConfigOverrides(
-  options: GenerateCommandOptions
-): Partial<ReadmefyConfig> & {
-  badgesEnabled?: boolean;
-} {
-  return {
-    ...(options.output === undefined ? {} : { output: options.output }),
-    ...(options.template === undefined ? {} : { template: options.template }),
-    ...(options.preserve === undefined ? {} : { preserve: options.preserve }),
-    ...(options.badges === undefined ? {} : { badgesEnabled: options.badges })
+    content,
+    updatedSections
   };
 }

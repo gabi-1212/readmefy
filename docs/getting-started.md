@@ -1,45 +1,45 @@
-# Getting Started
+# Getting started
 
-## Install
+Run readmefy without installing it:
+
+```bash
+npx @gabikamel99/readmefy check
+```
+
+Or add it to a JavaScript project:
 
 ```bash
 npm install --save-dev @gabikamel99/readmefy
 ```
 
-Or run it without installation:
+## Commands
 
-```bash
-npx @gabikamel99/readmefy
-```
+### `readmefy check [files...]`
 
-## Generate a README
+Reports what the README gets wrong. It exits with code `1` when it finds something, and never changes a file. Without file names it checks `README.md`. [Checks](./checks.md) describes what it looks for.
 
-```bash
-readmefy generate
-```
+### `readmefy`
 
-The default target is `README.md` in the working directory. Use `--cwd` to analyze a different repository and `--output` to write somewhere else.
+Updates the readmefy blocks in your README. If there is no README, it creates one. If your README has no blocks, it leaves the file alone and tells you which blocks you can add.
 
-## Check mode
+`--force` replaces the whole README, including the text you wrote.
 
-```bash
-readmefy check
-```
+### `readmefy init`
 
-This compares the current file on disk with the expected generated content and exits with code `1` when they differ.
+Creates a `readmefy.config.json`. You only need one to change the [defaults](./configuration.md).
 
-## Initialize config
+### `readmefy doctor`
 
-```bash
-readmefy init
-```
+Shows what readmefy found in your repository. This helps when a block or a finding is not what you expect.
 
-This writes a starter `readmefy.config.json` with the detected template and a default protected section list.
+## Options
 
-## Inspect repository detection
+These work with every command:
 
-```bash
-readmefy doctor --json
-```
+- `--cwd <path>`: run in another folder
+- `--json`: print JSON, for use in scripts
+- `--template <name>`: use the section order of a [template](./templates.md)
+- `--no-badges`: leave out badges
+- `--debug`: print more details
 
-Use this when adding support for a new repository pattern or debugging why a section did or did not render.
+`readmefy` and `readmefy check` also take `--output <file>` to use another file than `README.md`, and `--no-preserve` to include [protected blocks](./configuration.md#protected-blocks).

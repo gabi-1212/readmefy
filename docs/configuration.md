@@ -1,76 +1,67 @@
 # Configuration
 
-`readmefy` loads configuration from:
+readmefy works without configuration. To change something, add one of these files to the root of your repository:
 
-- `readmefy.config.ts`
-- `readmefy.config.js`
-- `readmefy.config.mjs`
-- `readmefy.config.cjs`
 - `readmefy.config.json`
+- `readmefy.config.ts`
+- `readmefy.config.js`, `readmefy.config.mjs` or `readmefy.config.cjs`
 
-## Example
+## Rules
+
+Turn off a [check](./checks.md) for the whole repository:
+
+```json
+{
+  "rules": {
+    "env": false
+  }
+}
+```
+
+To skip one paragraph, table or code block, put `<!-- readmefy-ignore -->` above it.
+
+## Generated README
+
+These settings change what `readmefy` writes:
+
+- `title`: the title of a new README
+- `customIntro`: the text under the title
+- `why`: adds a "Why" section
+- `features`: a list for the "Features" section
+- `template`: `library`, `app`, `cli` or `monorepo`, see [templates](./templates.md)
+- `output`: another file than `README.md`
+- `sectionOrder`: the sections of a new README, in order
+- `sections`: turn sections and blocks on or off
+- `badgeConfiguration`: turn `npm`, `license` or `ci` badges on or off
+- `structure`: `maxDepth`, `maxEntriesPerDirectory`, `include` and `exclude` for the `structure` block
+
+A TypeScript file gives you completion in your editor:
 
 ```ts
 import type { ReadmefyConfig } from "@gabikamel99/readmefy";
 
 const config: ReadmefyConfig = {
   template: "library",
-  customIntro: "Deterministic Markdown helpers for internal design systems.",
-  protectedSections: ["overview", "usage"],
-  sectionOrder: [
-    "badges",
-    "overview",
-    "features",
-    "installation",
-    "usage",
-    "scripts",
-    "license"
-  ],
-  sections: {
-    environment: false,
-    "quick-start": false
-  },
-  badgeConfiguration: {
-    ci: true,
-    license: true,
-    npm: true
+  rules: {
+    env: false
   },
   structure: {
     maxDepth: 2,
-    maxEntriesPerDirectory: 6,
-    include: ["src", "tests", "docs"],
-    exclude: ["dist", "coverage"]
+    include: ["src", "tests"]
   }
 };
 
 export default config;
 ```
 
-## Keys
+## Protected blocks
 
-- `title`: override the generated title
-- `customIntro`: replace the generated overview text
-- `why`: add a dedicated "Why This Project Exists" section
-- `features`: provide explicit feature bullets instead of derived ones
-- `template`: choose `library`, `app`, `cli`, or `monorepo`
-- `output`: default output path
-- `preserve`: keep protected marker blocks when a README already exists
-- `protectedSections`: section ids that should keep user-authored content
-- `sectionOrder`: explicit section ordering
-- `sections`: enable or disable individual sections
-- `badgeConfiguration`: enable badge families
-- `structure`: tune project structure depth and directory inclusion
+readmefy does not update blocks that are listed in `protectedSections`, so you can write your own text in them. By default these are `overview` and `why`.
 
-## Protected sections
-
-When `preserve` is enabled, `readmefy` replaces managed sections except those listed in `protectedSections`. Existing content inside those markers is kept:
-
-```md
-<!-- readmefy:start:overview -->
-
-## Overview
-
-Maintainer-authored overview content.
-
-<!-- readmefy:end:overview -->
+```json
+{
+  "protectedSections": ["overview", "why", "scripts"]
+}
 ```
+
+`--no-preserve` updates them anyway.

@@ -1,19 +1,10 @@
 # Support
 
-## Getting help
+- For a question, a bug or an idea, [open an issue](https://github.com/gabi-1212/readmefy/issues/new/choose).
+- For a security problem, follow [SECURITY.md](./SECURITY.md).
 
-- Open a GitHub Discussion for usage questions or adoption advice.
-- Open a GitHub Issue when you can point to a reproducible detection or generation bug.
-- Use [SECURITY.md](./SECURITY.md) for security-sensitive reports.
+A link to the repository helps the most. If it is private, include the lines from the README and the output of this command:
 
-## What to include
-
-- repository type and package manager
-- relevant checked-in files
-- expected README behavior
-- actual output or diff summary
-- `readmefy doctor --json` output when possible
-
-## Maintainer expectations
-
-`readmefy` is infrastructure-focused. Reports that include the minimal repository signals needed to reproduce a problem will move fastest.
+```bash
+npx @gabikamel99/readmefy doctor --json
+```

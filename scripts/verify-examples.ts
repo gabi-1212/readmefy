@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCheckCommand } from "../src/commands/check.js";
+import { formatReport } from "../src/utils/report.js";
 
 const projectRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -17,15 +18,10 @@ const examples = [
 async function main(): Promise<void> {
   for (const example of examples) {
     const cwd = path.join(projectRoot, "examples", example);
-    const result = await runCheckCommand({
-      cwd,
-      output: "README.md"
-    });
+    const result = await runCheckCommand({ cwd });
 
-    if (result.changed) {
-      throw new Error(
-        `Example README is stale for ${example}: ${result.outputPath}`
-      );
+    if (!result.ok) {
+      throw new Error(`examples/${example}: ${formatReport(result, false)}`);
     }
   }
 }

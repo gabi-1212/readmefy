@@ -1,0 +1,24 @@
+name: False alarm
+description: readmefy reports a mistake that is not a mistake.
+title: "[False alarm]: "
+labels:
+  - bug
+body:
+  - type: textarea
+    id: finding
+    attributes:
+      label: What did readmefy report?
+      description: Paste the finding, with the line of the README it is about.
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Why is the README correct?
+    validations:
+      required: true
+  - type: input
+    id: repository
+    attributes:
+      label: Link to the repository
+      description: Leave this empty if it is private.

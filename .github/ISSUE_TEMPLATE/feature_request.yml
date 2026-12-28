@@ -1,25 +1,24 @@
-name: Feature request
-description: Propose a new detector, template behavior, or workflow improvement.
-title: "[Feature]: "
+name: New check or idea
+description: Tell us about a README that was wrong, or anything else readmefy should do.
+title: "[Idea]: "
 labels:
   - enhancement
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Problem
-      description: What repository documentation problem should `readmefy` solve?
+      label: What went wrong?
+      description: "Example: the README said to run a command that was removed last year."
     validations:
       required: true
   - type: textarea
-    id: proposed_solution
+    id: signal
     attributes:
-      label: Proposed solution
-      description: Describe the repository signals, generated output, and config shape you expect.
-    validations:
-      required: true
-  - type: textarea
-    id: alternatives
+      label: How could readmefy notice?
+      description: Which file in the repository has the right answer? It is fine if you do not know.
+  - type: checkboxes
+    id: help
     attributes:
-      label: Alternatives considered
-      description: What manual or existing approaches are not meeting the need?
+      label: Would you like to work on it?
+      options:
+        - label: Yes, I would like to try
