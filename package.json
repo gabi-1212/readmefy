@@ -1,7 +1,7 @@
 {
   "name": "@gabikamel99/readmefy",
-  "version": "0.1.0",
-  "description": "Deterministic README infrastructure for real repositories.",
+  "version": "0.2.0",
+  "description": "Check that your README still matches your code.",
   "type": "module",
   "bin": {
     "readmefy": "dist/cli.js"
@@ -31,21 +31,17 @@
     "url": "https://github.com/gabi-1212/readmefy/issues"
   },
   "homepage": "https://github.com/gabi-1212/readmefy#readme",
-  "funding": {
-    "type": "github",
-    "url": "https://github.com/sponsors/gkamel"
-  },
   "keywords": [
     "readme",
     "documentation",
+    "docs",
+    "lint",
+    "linter",
+    "markdown",
+    "broken-links",
     "cli",
     "github-action",
-    "markdown",
-    "open-source",
-    "repository",
-    "automation",
-    "deterministic",
-    "infrastructure"
+    "ci"
   ],
   "license": "MIT",
   "scripts": {
@@ -57,7 +53,9 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "check": "npm run lint && npm run typecheck && npm run test",
+    "examples": "tsx scripts/update-examples.ts",
     "verify:examples": "tsx scripts/verify-examples.ts",
+    "verify:docs": "tsx src/cli.ts check README.md CONTRIBUTING.md ROADMAP.md SUPPORT.md GOVERNANCE.md SECURITY.md \"docs/*.md\"",
     "prepublishOnly": "npm run check && npm run build"
   },
   "dependencies": {

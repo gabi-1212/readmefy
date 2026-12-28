@@ -135,6 +135,10 @@ function mergeConfig(
     structure: {
       ...base.structure,
       ...(override.structure ?? {})
+    },
+    rules: {
+      ...base.rules,
+      ...(override.rules ?? {})
     }
   };
 }

@@ -15,7 +15,7 @@ export function collectCLI(
       binName,
       commandPath: normalizeCommandPath(cwd, binField),
       commands: [binName],
-      usageExamples: [`npx ${binName} --help`, `${binName} --help`]
+      usageExamples: [`${binName} --help`]
     };
   }
 
@@ -45,7 +45,7 @@ export function collectCLI(
       commands: Object.keys(binField).sort((left, right) =>
         left.localeCompare(right)
       ),
-      usageExamples: [`npx ${binName} --help`, `${binName} --help`]
+      usageExamples: [`${binName} --help`]
     };
   }
 

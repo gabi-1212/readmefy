@@ -1,7 +1,9 @@
 import path from "node:path";
 import { analyzeRepo } from "../core/analyze-repo.js";
+import { defaultConfig } from "../config/defaults.js";
 import type { GenerateCommandOptions, ReadmefyConfig } from "../types/index.js";
 import { pathExists, writeTextFile } from "../utils/file.js";
+import { buildConfigOverrides } from "./options.js";
 
 export interface InitCommandResult {
   created: boolean;
@@ -30,31 +32,14 @@ export async function runInitCommand(
 
   const config: ReadmefyConfig = {
     template: options.template ?? analysis.project.template,
-    preserve: true,
-    protectedSections: ["overview", "why"],
-    sections: {
-      "cli-usage": analysis.cli.binName !== null,
-      environment: analysis.env.length > 0,
-      "quick-start": analysis.project.primary !== "node-library"
-    }
+    rules: defaultConfig.rules
   };
 
-  await writeTextFile(outputPath, JSON.stringify(config, null, 2));
+  await writeTextFile(outputPath, `${JSON.stringify(config, null, 2)}\n`);
 
   return {
     created: true,
     outputPath,
     template: config.template ?? analysis.project.template
-  };
-}
-
-function buildConfigOverrides(
-  options: GenerateCommandOptions
-): Partial<ReadmefyConfig> & {
-  badgesEnabled?: boolean;
-} {
-  return {
-    ...(options.template === undefined ? {} : { template: options.template }),
-    ...(options.badges === undefined ? {} : { badgesEnabled: options.badges })
   };
 }

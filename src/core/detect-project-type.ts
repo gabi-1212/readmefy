@@ -7,7 +7,6 @@ import type {
 export interface DetectProjectTypeInput {
   packageManifest: PackageManifest | null;
   detectedFiles: string[];
-  workspacePackageCount: number;
   hasCli: boolean;
 }
 
@@ -19,8 +18,9 @@ export function detectProjectType(
     input.detectedFiles.some((file) => file.startsWith("next.config.")) ||
     hasDependency(input.packageManifest, "next");
   const hasVite =
-    input.detectedFiles.some((file) => file.startsWith("vite.config.")) ||
-    hasDependency(input.packageManifest, "vite");
+    (input.detectedFiles.some((file) => file.startsWith("vite.config.")) ||
+      hasDependency(input.packageManifest, "vite")) &&
+    !(input.packageManifest && looksLikeLibrary(input.packageManifest));
   const hasPython =
     input.detectedFiles.includes("pyproject.toml") ||
     input.detectedFiles.includes("requirements.txt");
@@ -28,15 +28,12 @@ export function detectProjectType(
   const hasGo = input.detectedFiles.includes("go.mod");
   const hasDocker =
     input.detectedFiles.includes("Dockerfile") ||
-    input.detectedFiles.includes("docker-compose.yml");
+    input.detectedFiles.some((file) => /compose\.ya?ml$/.test(file));
   const hasMonorepoSignals =
     input.detectedFiles.includes("pnpm-workspace.yaml") ||
     input.detectedFiles.includes("turbo.json") ||
     input.detectedFiles.includes("nx.json") ||
-    workspaceLooksLikeMonorepo(
-      input.packageManifest,
-      input.workspacePackageCount
-    );
+    workspaceLooksLikeMonorepo(input.packageManifest);
 
   if (hasMonorepoSignals) {
     all.add("monorepo");
@@ -144,16 +141,11 @@ function looksLikeLibrary(packageManifest: PackageManifest): boolean {
 }
 
 function workspaceLooksLikeMonorepo(
-  packageManifest: PackageManifest | null,
-  workspacePackageCount: number
+  packageManifest: PackageManifest | null
 ): boolean {
-  if (workspacePackageCount > 1) {
-    return true;
-  }
-
   const workspaces = packageManifest?.workspaces;
   return (
     Array.isArray(workspaces) ||
-    (workspaces !== null && typeof workspaces === "object")
+    (workspaces !== undefined && typeof workspaces === "object")
   );
 }

@@ -1,27 +1,22 @@
 # Roadmap
 
-`readmefy` is focused on becoming trustworthy repository documentation infrastructure.
+The goal is simple. When a README is wrong, readmefy should notice, and when a README is right, it should stay quiet.
 
-## Near term
+## Checks that nobody has started
 
-- Add richer workspace rollups for monorepos
-- Improve diff summaries for CI failures
-- Expand Python, Rust, and Go metadata extraction
-- Add more marker-aware merge scenarios
-- Tighten config diagnostics in `doctor`
+Each of these is a good first contribution. [CONTRIBUTING.md](./CONTRIBUTING.md#write-a-check) shows how to write one.
 
-## Adoption features
+- **More task runners.** `script` knows package.json and Makefiles. It could also read a `justfile`, `Taskfile.yml`, `composer.json` or `deno.json`.
+- **More install commands.** `install` only covers npm packages. A README can also have the wrong name after `pip install`, `cargo add` or `go get`.
+- **Go and Rust versions.** `runtime` covers Node.js and Python. Go projects have a version in `go.mod`, and Rust projects have `rust-version` in `Cargo.toml`.
+- **Command-line options.** Report an option in the README that the program does not have.
+- **Docker.** Report a `docker compose` command that names a service which is not in the Compose file.
+- **Ports.** Report `localhost:3000` when the project listens on another port.
 
-- Template presets for docs-heavy OSS libraries
-- Optional badge provider customization
-- Richer environment variable descriptions from comments
-- Configurable project structure relevance rules
-- Conventional commit release notes integration
+## Bigger ideas
 
-## Good first issues
+- Fix the simple mistakes automatically, such as a script with one wrong letter.
+- Check translated READMEs against the original.
+- Read reStructuredText and AsciiDoc files.
 
-- Add support for `docker-compose.yaml`
-- Detect Bun lockfiles in fixtures and docs
-- Improve README license wording when only a package manifest is present
-- Add tests for mixed `README.md` line endings
-- Add more App Router-specific examples for Next.js fixtures
+Do you want to work on one of these? Open an issue so that two people do not do the same work.

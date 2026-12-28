@@ -10,12 +10,26 @@ export const SECTION_IDS = [
   "cli-usage",
   "scripts",
   "environment",
+  "packages",
   "structure",
   "development",
   "ci-cd",
   "contributing",
   "security",
   "license"
+] as const;
+
+export const RULE_IDS = [
+  "anchor",
+  "env",
+  "import",
+  "install",
+  "license",
+  "link",
+  "runtime",
+  "script",
+  "stale",
+  "workflow"
 ] as const;
 
 export const TEMPLATE_NAMES = ["library", "app", "cli", "monorepo"] as const;
@@ -42,6 +56,7 @@ export const PACKAGE_MANAGERS = [
 ] as const;
 
 export type SectionId = (typeof SECTION_IDS)[number];
+export type RuleId = (typeof RULE_IDS)[number];
 export type TemplateName = (typeof TEMPLATE_NAMES)[number];
 export type ProjectType = (typeof PROJECT_TYPES)[number];
 export type PackageManager = (typeof PACKAGE_MANAGERS)[number];
@@ -87,6 +102,7 @@ export interface RepositoryCoordinates {
 
 export interface RepoMetadata {
   title: string;
+  name: string;
   description: string;
   version: string;
   private: boolean;
@@ -98,6 +114,7 @@ export interface RepoMetadata {
 export interface ScriptEntry {
   name: string;
   command: string;
+  description: string;
   source: "package.json" | "Makefile";
 }
 
@@ -129,7 +146,7 @@ export interface CIInfo {
 
 export interface LicenseInfo {
   spdx: string;
-  source: "package.json" | "license-file" | "unknown";
+  source: "manifest" | "license-file" | "unknown";
   file?: string;
 }
 
@@ -143,7 +160,21 @@ export interface CLIInfo {
 export interface PublicApiInfo {
   entryFile: string | null;
   namedExports: string[];
+  typeExports: string[];
   hasDefaultExport: boolean;
+  complete: boolean;
+}
+
+export interface WorkspacePackage {
+  name: string;
+  description: string;
+  path: string;
+  private: boolean;
+}
+
+export interface RuntimeInfo {
+  name: "Node.js" | "Python";
+  minimum: string;
 }
 
 export interface DetectedProject {
@@ -186,6 +217,7 @@ export interface ReadmefyConfig {
   sections?: Partial<Record<SectionId, boolean>>;
   badgeConfiguration?: Partial<BadgeConfig>;
   structure?: Partial<StructureConfig>;
+  rules?: Partial<Record<RuleId, boolean>>;
 }
 
 export interface ResolvedConfig {
@@ -201,6 +233,7 @@ export interface ResolvedConfig {
   sections: Record<SectionId, boolean>;
   badgeConfiguration: BadgeConfig;
   structure: StructureConfig;
+  rules: Record<RuleId, boolean>;
 }
 
 export interface RepoAnalysis {
@@ -213,6 +246,11 @@ export interface RepoAnalysis {
   frameworks: string[];
   packageManager: PackageManager;
   scripts: ScriptEntry[];
+  scriptNames: string[];
+  makeTargets: string[] | null;
+  packages: WorkspacePackage[];
+  runtimes: RuntimeInfo[];
+  executables: string[];
   env: EnvVariable[];
   structure: StructureNode[];
   ci: CIInfo;
@@ -224,17 +262,44 @@ export interface RepoAnalysis {
   config: ResolvedConfig;
 }
 
+export interface MarkdownLine {
+  text: string;
+  line: number;
+}
+
+export interface MarkdownFence {
+  language: string;
+  line: number;
+  lines: MarkdownLine[];
+}
+
+export interface MarkdownHeading extends MarkdownLine {
+  level: number;
+}
+
+export interface MarkdownDocument {
+  file: string;
+  lines: string[];
+  fences: MarkdownFence[];
+  codeSpans: MarkdownLine[];
+  links: MarkdownLine[];
+  headings: MarkdownHeading[];
+  anchors: Set<string>;
+  ignoredLines: Set<number>;
+}
+
+export interface Finding {
+  rule: RuleId;
+  file: string;
+  line: number;
+  message: string;
+  hint?: string;
+}
+
 export interface GenerateReadmeResult {
   content: string;
   sections: SectionId[];
   template: TemplateName;
-}
-
-export interface DiffSummary {
-  firstDifferenceLine: number;
-  message: string;
-  expectedSnippet: string[];
-  actualSnippet: string[];
 }
 
 export interface GenerateCommandOptions {
@@ -249,12 +314,25 @@ export interface GenerateCommandOptions {
   debug?: boolean;
 }
 
+export interface CheckCommandOptions extends GenerateCommandOptions {
+  files?: string[];
+}
+
+export interface CheckResult {
+  ok: boolean;
+  files: string[];
+  findings: Finding[];
+}
+
+export type GenerateStatus = "created" | "updated" | "unchanged" | "unmanaged";
+
 export interface CommandResult {
+  status: GenerateStatus;
   changed: boolean;
   outputPath: string;
   content: string;
+  updatedSections: SectionId[];
   warnings: string[];
   projectType: ProjectType;
   template: TemplateName;
-  diff?: DiffSummary;
 }

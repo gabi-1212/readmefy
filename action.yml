@@ -1,23 +1,29 @@
 name: readmefy
-description: Generate or check deterministic README files from repository metadata.
+description: Check that your README still matches your code.
+branding:
+  icon: book-open
+  color: blue
 inputs:
   mode:
-    description: Whether to run in generate or check mode.
+    description: check or generate.
     default: check
+  files:
+    description: Markdown files to check, separated by spaces.
+    default: ""
   cwd:
-    description: Working directory to analyze.
+    description: Folder of the repository to run in.
     default: .
   output:
-    description: Target README file.
-    default: README.md
+    description: Another file than README.md.
+    default: ""
   template:
     description: Optional template override.
     default: ""
   badges:
-    description: Set to false to disable badge generation.
+    description: Set to false to leave out badges.
     default: "true"
   preserve:
-    description: Set to false to ignore protected section preservation.
+    description: Set to false to include protected blocks.
     default: "true"
   debug:
     description: Set to true to enable debug logging.
@@ -31,32 +37,31 @@ runs:
     - uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node-version }}
-        cache: npm
-        cache-dependency-path: ${{ github.action_path }}/package-lock.json
-    - name: Install action dependencies
-      shell: bash
-      working-directory: ${{ github.action_path }}
-      run: npm ci
     - name: Build readmefy
       shell: bash
       working-directory: ${{ github.action_path }}
-      run: npm run build
+      run: |
+        npm ci
+        npm run build
     - name: Run readmefy
       shell: bash
-      working-directory: ${{ inputs.cwd }}
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        MODE: ${{ inputs.mode }}
+        FILES: ${{ inputs.files }}
+        DIRECTORY: ${{ inputs.cwd }}
+        OUTPUT: ${{ inputs.output }}
+        TEMPLATE: ${{ inputs.template }}
+        BADGES: ${{ inputs.badges }}
+        PRESERVE: ${{ inputs.preserve }}
+        DEBUG_LOGGING: ${{ inputs.debug }}
       run: |
-        COMMAND="${{ inputs.mode }}"
-        ARGS="$COMMAND --cwd ${{ inputs.cwd }} --output ${{ inputs.output }}"
-        if [ -n "${{ inputs.template }}" ]; then
-          ARGS="$ARGS --template ${{ inputs.template }}"
-        fi
-        if [ "${{ inputs.badges }}" = "false" ]; then
-          ARGS="$ARGS --no-badges"
-        fi
-        if [ "${{ inputs.preserve }}" = "true" ]; then
-          ARGS="$ARGS --preserve"
-        fi
-        if [ "${{ inputs.debug }}" = "true" ]; then
-          ARGS="$ARGS --debug"
-        fi
-        node "${{ github.action_path }}/dist/cli.js" $ARGS
+        set -f
+        args=("$MODE" --cwd "$DIRECTORY")
+        if [ -n "$OUTPUT" ]; then args+=(--output "$OUTPUT"); fi
+        if [ -n "$TEMPLATE" ]; then args+=(--template "$TEMPLATE"); fi
+        if [ "$BADGES" = "false" ]; then args+=(--no-badges); fi
+        if [ "$PRESERVE" = "false" ]; then args+=(--no-preserve); fi
+        if [ "$DEBUG_LOGGING" = "true" ]; then args+=(--debug); fi
+        if [ "$MODE" = "check" ]; then args+=(-- $FILES); fi
+        node "$ACTION_PATH/dist/cli.js" "${args[@]}"

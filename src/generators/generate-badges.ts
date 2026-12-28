@@ -1,7 +1,10 @@
+import path from "node:path";
 import type { RepoAnalysis } from "../types/index.js";
 
 export function generateBadges(analysis: RepoAnalysis): string[] {
-  if (!analysis.config.badgeConfiguration.enabled) {
+  const { badgeConfiguration } = analysis.config;
+
+  if (!badgeConfiguration.enabled) {
     return [];
   }
 
@@ -9,40 +12,35 @@ export function generateBadges(analysis: RepoAnalysis): string[] {
   const packageName = analysis.packageManifest?.name;
 
   if (
-    analysis.config.badgeConfiguration.npm &&
+    badgeConfiguration.npm &&
     packageName &&
     analysis.packageManifest?.private !== true &&
     (analysis.project.primary === "node-library" ||
       analysis.project.primary === "cli-tool")
   ) {
-    const encoded = encodeURIComponent(packageName);
     badges.push(
-      `[![npm version](https://img.shields.io/npm/v/${encoded}?logo=npm)](https://www.npmjs.com/package/${encoded})`
+      `[![npm](https://img.shields.io/npm/v/${packageName})](https://www.npmjs.com/package/${packageName})`
     );
   }
 
-  if (
-    analysis.config.badgeConfiguration.license &&
-    analysis.license.spdx !== "UNLICENSED"
-  ) {
-    const label = encodeURIComponent(analysis.license.spdx);
-    badges.push(
-      `[![License](https://img.shields.io/badge/license-${label}-brightgreen.svg)](./LICENSE)`
-    );
+  const workflow = analysis.ci.workflows.find(
+    ({ name, file, events }) =>
+      /\b(?:ci|tests?|build|check)\b/i.test(`${name} ${path.basename(file)}`) &&
+      events.includes("push")
+  );
+
+  if (badgeConfiguration.ci && analysis.repository && workflow) {
+    const url = `${analysis.repository.url}/actions/workflows/${path.basename(workflow.file)}`;
+    badges.push(`[![${workflow.name}](${url}/badge.svg)](${url})`);
   }
 
-  if (
-    analysis.config.badgeConfiguration.ci &&
-    analysis.repository &&
-    analysis.ci.workflows.length > 0
-  ) {
-    const workflow = analysis.ci.workflows[0];
-    if (!workflow) {
-      return badges;
-    }
-    const workflowPath = encodeURIComponent(workflow.file);
+  if (badgeConfiguration.license && analysis.license.source !== "unknown") {
+    const label = encodeURIComponent(
+      analysis.license.spdx.replace(/-/g, "--").replace(/_/g, "__")
+    );
+    const image = `![License](https://img.shields.io/badge/license-${label}-blue)`;
     badges.push(
-      `[![CI](https://github.com/${analysis.repository.owner}/${analysis.repository.repo}/actions/workflows/${workflowPath}/badge.svg)](${analysis.repository.url}/actions/workflows/${workflow.file})`
+      analysis.license.file ? `[${image}](./${analysis.license.file})` : image
     );
   }
 

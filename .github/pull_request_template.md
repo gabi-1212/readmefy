@@ -1,12 +1,8 @@
-## Summary
+## What does this change?
 
-Describe the repository signal or generator behavior this PR changes.
+## How did you test it?
 
-## Testing
+<!-- For a new check: which repositories did you try it on, and what did it find? -->
 
-- [ ] `npm run check`
-- [ ] `npm run verify:examples`
-
-## Output changes
-
-List any example README or snapshot updates.
+- [ ] `npm run check` passes
+- [ ] `npm run verify:examples` and `npm run verify:docs` pass

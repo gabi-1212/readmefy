@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 334" width="860" height="334" role="img" aria-label="readmefy check lists six mistakes in a README: an old Node.js version, a wrong package name, a missing export, a broken link, an undocumented variable and a script that does not exist.">
+<rect x="0.5" y="0.5" width="859" height="333" rx="10" fill="#0d1117" stroke="#30363d"/>
+<path d="M1 40V10.5A9.5 9.5 0 0 1 10.5 1h839A9.5 9.5 0 0 1 859 10.5V40z" fill="#161b22"/>
+<path d="M1 40.5h858" stroke="#30363d"/>
+<circle cx="24" cy="20" r="5.5" fill="#30363d"/><circle cx="42" cy="20" r="5.5" fill="#30363d"/><circle cx="60" cy="20" r="5.5" fill="#30363d"/>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14.5">
+<text x="28" y="76" xml:space="preserve"><tspan fill="#3fb950" font-weight="600">$ </tspan><tspan fill="#e6edf3">npx @gabikamel99/readmefy check</tspan></text>
+<text x="28" y="111" xml:space="preserve"><tspan fill="#e6edf3" font-weight="600">README.md</tspan></text>
+<text x="28" y="134" xml:space="preserve"><tspan fill="#d29922">   3  </tspan><tspan fill="#e6edf3">This says Node.js 18, but the project needs 20 or newer.</tspan><tspan fill="#7d8590"> runtime</tspan></text>
+<text x="28" y="157" xml:space="preserve"><tspan fill="#d29922">   6  </tspan><tspan fill="#e6edf3">This installs &quot;parcel&quot;, but the package is called &quot;@acme/parcel&quot;.</tspan><tspan fill="#7d8590"> install</tspan></text>
+<text x="28" y="180" xml:space="preserve"><tspan fill="#d29922">  10  </tspan><tspan fill="#e6edf3">&quot;@acme/parcel&quot; does not export makeClient.</tspan><tspan fill="#7d8590"> import</tspan></text>
+<text x="28" y="203" xml:space="preserve"><tspan fill="#d29922">  13  </tspan><tspan fill="#e6edf3">docs/guide.md does not exist.</tspan><tspan fill="#7d8590"> link</tspan></text>
+<text x="28" y="226" xml:space="preserve"><tspan fill="#d29922">  13  </tspan><tspan fill="#e6edf3">The README covers the variables in .env.example, except PARCEL_REGION.</tspan><tspan fill="#7d8590"> env</tspan></text>
+<text x="28" y="249" xml:space="preserve"><tspan fill="#d29922">  18  </tspan><tspan fill="#e6edf3">There is no &quot;test:units&quot; script in package.json.</tspan><tspan fill="#7d8590"> script</tspan></text>
+<text x="28" y="272" xml:space="preserve"><tspan fill="#39c5cf">      Did you mean &quot;test:unit&quot;?</tspan></text>
+<text x="28" y="307" xml:space="preserve"><tspan fill="#f85149" font-weight="600">✗ 6 problems</tspan></text>
+</g>
+</svg>

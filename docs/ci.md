@@ -1,49 +1,44 @@
-# CI
+# Continuous integration
 
-## GitHub Actions check mode
+`readmefy check` exits with code `1` when it finds a mistake, so it can fail a build.
 
-Use `readmefy check` in pull requests so documentation drift fails fast:
+## GitHub Action
 
 ```yaml
 name: README
 
-on:
-  pull_request:
+on: pull_request
 
 jobs:
   readme:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npx @gabikamel99/readmefy check
+      - uses: gabi-1212/readmefy@main
 ```
 
-## Official action
+Findings show up on the lines of the pull request that cause them.
 
-```yaml
-- uses: gabi-1212/readmefy@main
-  with:
-    mode: check
-    cwd: .
+Every input is optional:
+
+- `files`: Markdown files to check, separated by spaces, such as `README.md docs/*.md`
+- `mode`: `check` or `generate`, by default `check`
+- `cwd`: folder of the repository to run in
+- `output`: another file than `README.md`
+- `template`: `library`, `app`, `cli` or `monorepo`
+- `badges`: `false` leaves out badges
+- `preserve`: `false` includes [protected blocks](./configuration.md#protected-blocks)
+- `debug`: `true` prints more details
+- `node-version`: the Node.js version that runs readmefy
+
+`mode: generate` updates the blocks in the checked out files. It does not commit them.
+
+## Without the action
+
+This works on any system with Node.js 20 or newer:
+
+```bash
+npx --yes @gabikamel99/readmefy check README.md
 ```
 
-Inputs:
-
-- `mode`: `generate` or `check`
-- `cwd`: repository path to analyze
-- `output`: target README file
-- `template`: optional template override
-- `badges`: `true` or `false`
-- `preserve`: `true` or `false`
-- `debug`: `true` or `false`
-
-## CI design notes
-
-- `check` mode is deterministic and safe for pull requests.
-- Repositories can review README diffs like any other generated asset.
-- The action currently builds the package from source to keep its behavior aligned with the tagged source tree.
+On GitHub Actions this also shows the findings on the pull request.

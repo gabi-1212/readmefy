@@ -1,49 +1,24 @@
 # Architecture
 
-## Goals
+readmefy does three things in order.
 
-- deterministic output
-- fast repository analysis
-- no code execution in the target repository
-- clear separation between detection, rendering, and command behavior
+1. **Read the repository.** `src/core/analyze-repo.ts` collects facts from files such as `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, the Makefile, `.env.example` and the license.
+2. **Read the Markdown.** `src/core/parse-markdown.ts` finds the links, headings, code and comments, with their line numbers.
+3. **Compare them, or write.** `check` gives both to every rule in `src/rules`. `generate` renders the blocks in `src/generators`.
 
-## Modules
+## Promises
 
-### `src/core`
+These are worth protecting in a review:
 
-Repository scanners and collectors:
+- **It never changes text outside a block.** `src/generators/update-readme.ts` replaces only the lines between two markers. Line endings and spacing outside them stay the same.
+- **It never runs your project.** Repository files are only read. The one exception is a readmefy config file written in JavaScript or TypeScript.
+- **It never uses the network.** This keeps it fast, private and predictable.
+- **The same repository gives the same result.** Files are sorted, and there are no dates or random values in the output.
+- **It is quiet when unsure.** A rule that cannot read something reports nothing.
 
-- detect package manager, frameworks, and project type
-- collect scripts, environment variables, CI workflows, license data, CLI metadata, and project structure
-- normalize metadata for the generator layer
+## Tests
 
-### `src/generators`
-
-Markdown rendering and merge behavior:
-
-- section-specific rendering functions
-- badge generation with repository-aware guards
-- structure rendering
-- marker-aware merge logic for protected sections
-
-### `src/commands`
-
-Command handlers for `generate`, `check`, `init`, and `doctor`.
-
-### `examples`
-
-Realistic fixture repositories used as committed expected outputs. These are part of the product contract because generator changes must keep them stable or update them intentionally.
-
-### `tests`
-
-- unit tests for detectors and merge behavior
-- fixture-driven integration tests
-- CLI tests
-
-## Determinism choices
-
-- stable file ordering from `fast-glob`
-- explicit template section order
-- Markdown formatted through Prettier
-- merge behavior limited to explicit marker ids
-- repository analysis only reads files, never executes them
+- `tests/rules` has the tests for each check.
+- `tests/generate-readme.test.ts` proves that text outside blocks stays the same.
+- `npm run verify:examples` checks the README of every example.
+- `npm run verify:docs` runs readmefy on its own docs.

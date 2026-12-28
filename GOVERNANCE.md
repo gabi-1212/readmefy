@@ -1,25 +1,15 @@
 # Governance
 
-## Vision
+readmefy is led by its maintainer, [@gabi-1212](https://github.com/gabi-1212), who reviews pull requests and publishes releases.
 
-`readmefy` aims to become dependable README automation infrastructure for open-source repositories, internal templates, and multi-repository engineering platforms.
+## Decisions
 
-## Maintainer model
+- Fixes, new checks, tests and docs can go straight to a pull request.
+- Please open an issue first for a change to what `readmefy` writes into a README, or to an existing command or setting.
+- A new check needs tests, and should not raise false alarms on popular repositories.
 
-The project uses a maintainer-led model:
+## Releases
 
-- Maintainers are responsible for release decisions, roadmap curation, and final review on behavior changes.
-- Contributors are encouraged to propose detectors, templates, fixtures, and docs improvements through issues and pull requests.
-- Changes that alter generated Markdown shape should include fixture updates and rationale.
-
-## Decision-making
-
-- Small changes can be merged by a maintainer after review and green CI.
-- Changes that alter section ordering, merge behavior, or default heuristics should be discussed in an issue before implementation.
-- Security fixes may follow a private review process until disclosure is safe.
-
-## Release policy
-
-- Patch releases cover fixes and detector improvements that do not intentionally break output contracts.
-- Minor releases may add new sections, templates, and config capabilities.
-- Breaking output or API changes should be called out clearly in the changelog and release notes.
+- Patch releases fix bugs and false alarms.
+- Minor releases can add checks, so a README that passed before can fail after the update.
+- Every release is described in the [changelog](./CHANGELOG.md), with breaking changes at the top.

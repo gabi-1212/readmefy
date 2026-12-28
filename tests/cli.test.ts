@@ -1,61 +1,48 @@
-import { readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { copyExample, projectRoot, removeTempDir } from "./helpers.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { describe, expect, it } from "vitest";
+import { copyExample, createRepo, projectRoot } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
-const tempDirectories: string[] = [];
+
+function run(...args: string[]) {
+  return execFileAsync(
+    process.execPath,
+    ["--import", "tsx", "src/cli.ts", ...args],
+    {
+      cwd: projectRoot,
+      env: { ...process.env, GITHUB_ACTIONS: "true", GITHUB_WORKSPACE: "/" }
+    }
+  );
+}
 
 describe("CLI", () => {
-  afterEach(async () => {
-    await Promise.all(
-      tempDirectories.splice(0).map((directory) => removeTempDir(directory))
-    );
-  });
-
-  it("generates a README into a custom output file", async () => {
+  it("exits with 0 when the README matches", async () => {
     const cwd = await copyExample("npm-library");
-    tempDirectories.push(cwd);
-    const outputPath = path.join(cwd, "README.generated.md");
+    const { stdout } = await run("check", "--cwd", cwd);
 
-    await execFileAsync(
-      process.execPath,
-      [
-        "--import",
-        "tsx",
-        "src/cli.ts",
-        "generate",
-        "--cwd",
-        cwd,
-        "--output",
-        outputPath
-      ],
-      {
-        cwd: projectRoot
-      }
-    );
-
-    const generated = await readFile(outputPath, "utf8");
-    expect(generated).toContain("# Acme Markdown Kit");
+    expect(stdout).toBe("✓ README.md matches the repository.\n");
   });
 
-  it("returns a non-zero exit code when README is stale", async () => {
-    const cwd = await copyExample("cli-tool");
-    tempDirectories.push(cwd);
-    await writeFile(path.join(cwd, "README.md"), "# stale\n");
+  it("exits with 1 and annotates the pull request on GitHub", async () => {
+    const cwd = await createRepo({ "README.md": "[a](a.md)\n" });
 
-    await expect(
-      execFileAsync(
-        process.execPath,
-        ["--import", "tsx", "src/cli.ts", "check", "--cwd", cwd],
-        {
-          cwd: projectRoot
-        }
-      )
-    ).rejects.toMatchObject({
-      code: 1
+    await expect(run("check", "--cwd", cwd)).rejects.toMatchObject({
+      code: 1,
+      stdout: expect.stringMatching(
+        /1 {2}a\.md does not exist\. link[\s\S]*::error file=.*README\.md,line=1,title=readmefy link::a\.md does not exist\./
+      ) as string
     });
+  });
+
+  it("explains how to add blocks to an existing README", async () => {
+    const cwd = await createRepo({
+      "package.json": { name: "a", scripts: { build: "tsup" } },
+      "README.md": "# Mine\n"
+    });
+    const { stdout } = await run("--cwd", cwd);
+
+    expect(stdout).toContain("alone, because it has no readmefy blocks");
+    expect(stdout).toContain("<!-- readmefy:start:scripts -->");
   });
 });

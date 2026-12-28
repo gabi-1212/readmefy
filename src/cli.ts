@@ -1,80 +1,68 @@
+import path from "node:path";
 import process from "node:process";
-import { Command } from "commander";
+import { Command, Option } from "commander";
+import packageJson from "../package.json" with { type: "json" };
 import { runCheckCommand } from "./commands/check.js";
 import { runDoctorCommand } from "./commands/doctor.js";
 import { runGenerateCommand } from "./commands/generate.js";
 import { runInitCommand } from "./commands/init.js";
+import {
+  TEMPLATE_NAMES,
+  type CheckCommandOptions,
+  type CommandResult,
+  type GenerateCommandOptions,
+  type TemplateName
+} from "./types/index.js";
 import { createLogger } from "./utils/logger.js";
-import type { GenerateCommandOptions, TemplateName } from "./types/index.js";
+import { normalizePath } from "./utils/paths.js";
+import { formatAnnotations, formatReport } from "./utils/report.js";
 
 const program = new Command();
 
 program
   .name("readmefy")
-  .description(
-    "Generate and maintain deterministic README.md files from real repositories."
-  )
-  .version("0.1.0");
+  .description("Check that your README still matches your code.")
+  .version(packageJson.version);
 
-program
-  .command("generate", { isDefault: true })
-  .description("Generate or update a README.md file")
-  .option("--output <file>", "Write output to a specific file")
-  .option("--force", "Write even when the README already exists", false)
-  .option("--check", "Run in check mode without writing files", false)
-  .option("--json", "Print JSON output", false)
-  .option("--template <name>", "Template override: library, app, cli, monorepo")
-  .option("--no-badges", "Disable badge generation")
-  .option("--preserve", "Preserve protected marker blocks", true)
-  .option("--cwd <path>", "Run from a different working directory")
-  .option("--debug", "Enable debug logging", false)
+command("generate", { isDefault: true })
+  .description("Update the readmefy blocks in a README, or create a README")
+  .option("--output <file>", "README to write", undefined)
+  .option("--force", "Replace the whole README, including your own text", false)
+  .option("--check", "Same as the check command", false)
+  .option("--no-preserve", "Update protected blocks too")
   .action(async (options) => {
-    await handleGenerate(normalizeOptions(options));
-  });
+    if (options.check) {
+      await check(normalizeOptions(options));
+      return;
+    }
 
-program
-  .command("check")
-  .description("Fail when the current README.md is out of date")
-  .option("--output <file>", "Compare against a specific file")
-  .option("--json", "Print JSON output", false)
-  .option("--template <name>", "Template override: library, app, cli, monorepo")
-  .option("--no-badges", "Disable badge generation")
-  .option("--preserve", "Preserve protected marker blocks", true)
-  .option("--cwd <path>", "Run from a different working directory")
-  .option("--debug", "Enable debug logging", false)
-  .action(async (options) => {
-    const result = await runCheckCommand(normalizeOptions(options));
+    const result = await runGenerateCommand(normalizeOptions(options));
+
     if (options.json) {
       console.log(JSON.stringify(result, null, 2));
-      process.exitCode = result.changed ? 1 : 0;
       return;
     }
 
-    if (result.changed) {
-      console.error(`README is out of date: ${result.outputPath}`);
-      if (result.diff) {
-        console.error(result.diff.message);
-        console.error("Expected:");
-        console.error(result.diff.expectedSnippet.join("\n"));
-        console.error("Actual:");
-        console.error(result.diff.actualSnippet.join("\n"));
-      }
-      process.exitCode = 1;
-      return;
-    }
+    console.log(describeResult(result));
 
-    console.log(`README is current: ${result.outputPath}`);
+    if (result.status === "unmanaged") {
+      const { blocks } = await runDoctorCommand(normalizeOptions(options));
+      console.log(howToAddBlocks(blocks));
+    }
   });
 
-program
-  .command("init")
-  .description("Create a starter readmefy config")
+command("check")
+  .description("Report what the README gets wrong about the repository")
+  .argument("[files...]", "Markdown files to check (default: README.md)")
+  .option("--output <file>", "README to check")
+  .option("--no-preserve", "Check protected blocks too")
+  .action(async (files: string[], options) => {
+    await check({ ...normalizeOptions(options), files });
+  });
+
+command("init")
+  .description("Create a readmefy.config.json")
   .option("--force", "Overwrite an existing config", false)
-  .option("--json", "Print JSON output", false)
-  .option("--template <name>", "Template override: library, app, cli, monorepo")
-  .option("--no-badges", "Disable badge generation")
-  .option("--cwd <path>", "Run from a different working directory")
-  .option("--debug", "Enable debug logging", false)
   .action(async (options) => {
     const result = await runInitCommand(normalizeOptions(options));
     if (options.json) {
@@ -89,14 +77,8 @@ program
     );
   });
 
-program
-  .command("doctor")
-  .description("Inspect repository metadata and show what readmefy can detect")
-  .option("--json", "Print JSON output", false)
-  .option("--template <name>", "Template override: library, app, cli, monorepo")
-  .option("--no-badges", "Disable badge generation")
-  .option("--cwd <path>", "Run from a different working directory")
-  .option("--debug", "Enable debug logging", false)
+command("doctor")
+  .description("Show what readmefy detects in the repository")
   .action(async (options) => {
     const logger = createLogger(Boolean(options.debug));
     const result = await runDoctorCommand(normalizeOptions(options));
@@ -114,6 +96,7 @@ program
     console.log(
       `Frameworks: ${result.frameworks.join(", ") || "None detected"}`
     );
+    console.log(`Available blocks: ${result.blocks.join(", ") || "None"}`);
     console.log(`Detected files: ${result.detectedFiles.join(", ") || "None"}`);
 
     if (result.warnings.length > 0) {
@@ -129,39 +112,72 @@ program.parseAsync(process.argv).catch((error: unknown) => {
   process.exitCode = 1;
 });
 
-async function handleGenerate(options: GenerateCommandOptions): Promise<void> {
-  const result = await runGenerateCommand(options);
+function command(name: string, options?: { isDefault: boolean }): Command {
+  return program
+    .command(name, options)
+    .option("--json", "Print JSON output", false)
+    .addOption(
+      new Option("--template <name>", "Section layout to use").choices([
+        ...TEMPLATE_NAMES
+      ])
+    )
+    .option("--no-badges", "Leave out badges")
+    .option("--cwd <path>", "Run from a different working directory")
+    .option("--debug", "Enable debug logging", false);
+}
+
+async function check(options: CheckCommandOptions): Promise<void> {
+  const result = await runCheckCommand(options);
+
+  if (!result.ok) {
+    process.exitCode = 1;
+  }
 
   if (options.json) {
     console.log(JSON.stringify(result, null, 2));
-    if (options.check && result.changed) {
-      process.exitCode = 1;
-    }
     return;
   }
 
-  if (options.check) {
-    if (result.changed) {
-      console.error(`README is out of date: ${result.outputPath}`);
-      if (result.diff) {
-        console.error(result.diff.message);
-      }
-      process.exitCode = 1;
-      return;
-    }
+  const color = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
+  console.log(formatReport(result, color));
 
-    console.log(`README is current: ${result.outputPath}`);
-    return;
+  if (process.env.GITHUB_ACTIONS === "true" && !result.ok) {
+    const root = process.env.GITHUB_WORKSPACE ?? process.cwd();
+    const directory = path.relative(root, path.resolve(options.cwd ?? "."));
+    console.log(formatAnnotations(result.findings, normalizePath(directory)));
+  }
+}
+
+function describeResult(result: CommandResult): string {
+  switch (result.status) {
+    case "created":
+      return `Created ${result.outputPath}`;
+    case "updated":
+      return `Updated ${result.updatedSections.join(", ")} in ${result.outputPath}`;
+    case "unchanged":
+      return `Already up to date: ${result.outputPath}`;
+    case "unmanaged":
+      return `Left ${result.outputPath} alone, because it has no readmefy blocks.`;
+  }
+}
+
+function howToAddBlocks(blocks: string[]): string {
+  const id = blocks.find((block) => block === "scripts") ?? blocks[0];
+
+  if (!id) {
+    return "";
   }
 
-  console.log(`README written to ${result.outputPath}`);
-
-  if (result.warnings.length > 0) {
-    console.log("Warnings:");
-    for (const warning of result.warnings) {
-      console.log(`- ${warning}`);
-    }
-  }
+  return [
+    "",
+    "To keep a part of it up to date, add an empty block where you want it and run readmefy again:",
+    "",
+    `  <!-- readmefy:start:${id} -->`,
+    `  <!-- readmefy:end:${id} -->`,
+    "",
+    `Blocks available here: ${blocks.join(", ")}`,
+    "To find mistakes in the README, run: readmefy check"
+  ].join("\n");
 }
 
 function normalizeOptions(
@@ -170,15 +186,12 @@ function normalizeOptions(
   return {
     ...(typeof input.output === "string" ? { output: input.output } : {}),
     ...(typeof input.force === "boolean" ? { force: input.force } : {}),
-    ...(typeof input.check === "boolean" ? { check: input.check } : {}),
     ...(typeof input.json === "boolean" ? { json: input.json } : {}),
     ...(typeof input.template === "string"
       ? { template: input.template as TemplateName }
       : {}),
     ...(typeof input.badges === "boolean" ? { badges: input.badges } : {}),
-    ...(typeof input.preserve === "boolean"
-      ? { preserve: input.preserve }
-      : {}),
+    ...(input.preserve === false ? { preserve: false } : {}),
     ...(typeof input.cwd === "string" ? { cwd: input.cwd } : {}),
     ...(typeof input.debug === "boolean" ? { debug: input.debug } : {})
   };
