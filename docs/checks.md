@@ -12,6 +12,14 @@ It looks at `npm run`, `pnpm run`, `yarn run`, `bun run`, short forms such as `n
 
 It ignores commands that run after a `cd` into a folder outside the repository, and scripts that the README tells the reader to add.
 
+## compose
+
+Docker Compose commands that name a service the Compose file does not define, such as `docker compose up database` after the service was renamed to `db`.
+
+It reads `compose.yaml`, `compose.yml`, `docker-compose.yaml` or `docker-compose.yml`, and checks the service names in `up`, `run`, `exec`, `logs`, `restart` and similar commands. For `exec` and `run` only the first name is a service; the rest is the command inside the container.
+
+It ignores commands that use `-f`/`--file` (a different Compose file), placeholders and variables, and repositories without a readable Compose file.
+
 ## link
 
 Links and images that point to a file that does not exist.
