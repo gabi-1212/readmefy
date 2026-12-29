@@ -71,6 +71,7 @@ export const defaultConfig: ResolvedConfig = {
   },
   rules: {
     anchor: true,
+    compose: true,
     env: true,
     import: true,
     install: true,

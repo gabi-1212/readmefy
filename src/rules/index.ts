@@ -1,6 +1,7 @@
 import type { RepoFiles } from "../core/repo-files.js";
 import type { Finding, RepoAnalysis } from "../types/index.js";
 import { anchorRule } from "./anchor.js";
+import { composeRule } from "./compose.js";
 import { envRule } from "./env.js";
 import { importRule } from "./import.js";
 import { installRule } from "./install.js";
@@ -14,6 +15,7 @@ import { workflowRule } from "./workflow.js";
 
 export const rules: Rule[] = [
   scriptRule,
+  composeRule,
   linkRule,
   anchorRule,
   importRule,

@@ -21,6 +21,7 @@ export const SECTION_IDS = [
 
 export const RULE_IDS = [
   "anchor",
+  "compose",
   "env",
   "import",
   "install",
